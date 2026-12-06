@@ -1,6 +1,7 @@
 #pragma once
 #include "proptest/Arbitrary.hpp"
 #include "proptest/generator/container_config.hpp"
+#include "proptest/generator/distinct.hpp"
 #include "proptest/Random.hpp"
 #include "proptest/shrinker/map.hpp"
 #include "proptest/generator/pair.hpp"
@@ -48,14 +49,13 @@ public:
     Shrinkable<Map> operator()(Random& rand) const override
     {
         size_t size = rand.getRandomSize(minSize, maxSize + 1);
-        set<Shrinkable<Pair>> pairShrSet;
-
-        while (pairShrSet.size() < size) {
-            auto pairShr = pairGen(rand);
-            pairShrSet.insert(pairShr);
-        }
-
-        auto pairShrVecShr = Shrinkable<vector<ShrinkableBase>>(util::make_any<vector<ShrinkableBase>>(pairShrSet.begin(), pairShrSet.end()));
+        const auto pairShrinkables = util::generateDistinct<Pair, Key>(
+            rand, pairGen, size, +[](const Pair& value) { return value.first; }, "map keys");
+        auto pairShrVecShr = make_shrinkable<vector<ShrinkableBase>>();
+        auto& pairShrVec = pairShrVecShr.getMutableRef();
+        pairShrVec.reserve(pairShrinkables.size());
+        for (const auto& pairShrinkable : pairShrinkables)
+            pairShrVec.push_back(ShrinkableBase(pairShrinkable));
 
         return shrinkMap<Key, Value>(pairShrVecShr, minSize);
     }

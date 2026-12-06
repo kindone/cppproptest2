@@ -19,7 +19,7 @@ Shrinkable<map<Key, Value>> shrinkMap(const Shrinkable<vector<ShrinkableBase>>& 
             mapPtr->insert(thePair);
         }
         return Shrinkable<map<Key, Value>>(util::make_any<map<Key, Value>>(util::move(mapPtr)));
-    });
+    }).filter([minSize](const map<Key, Value>& value) { return value.size() >= minSize; });
 }
 
 template <typename Key, typename Value>

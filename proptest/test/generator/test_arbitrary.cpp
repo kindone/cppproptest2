@@ -1,5 +1,6 @@
 #include "proptest/Arbitrary.hpp"
 #include "proptest/generator/integral.hpp"
+#include "proptest/combinator/just.hpp"
 #include "proptest/generator/floating.hpp"
 #include "proptest/generator/bool.hpp"
 #include "proptest/generator/list.hpp"
@@ -212,6 +213,18 @@ TEST(Arbitrary, map_int_int)
             EXPECT_TRUE(1 <= v && v <= 100);
         }
     }
+}
+
+TEST(Arbitrary, unique_containers_fail_when_the_element_generator_cannot_meet_their_minimum_size)
+{
+    Random rand(kCompatibilitySeed);
+
+    const auto setGenerator = Arbi<set<int>>(gen::just(1), 2, 2);
+    EXPECT_THROW(setGenerator(rand), runtime_error);
+
+    const auto mapGenerator = Arbi<map<int, int>>(
+        {.keyGen = gen::just(1), .valueGen = gen::just(1), .minSize = 2, .maxSize = 2});
+    EXPECT_THROW(mapGenerator(rand), runtime_error);
 }
 
 TEST(Arbitrary, pair_int_string)

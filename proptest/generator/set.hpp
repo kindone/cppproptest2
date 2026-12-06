@@ -1,6 +1,7 @@
 #pragma once
 #include "proptest/Arbitrary.hpp"
 #include "proptest/generator/container_config.hpp"
+#include "proptest/generator/distinct.hpp"
 #include "proptest/Random.hpp"
 #include "proptest/shrinker/set.hpp"
 #include "proptest/std/set.hpp"
@@ -43,14 +44,12 @@ public:
 
     Shrinkable<Set> operator()(Random& rand) const override
     {
-        // generate random Ts using elemGen
         size_t size = rand.getRandomSize(minSize, maxSize + 1);
         auto shrinkableSet = util::make_shared<set<Shrinkable<T>>>();
-
-        while (shrinkableSet->size() < size) {
-            auto elem = elemGen(rand);
-            shrinkableSet->insert(elem);
-        }
+        const auto elements = util::generateDistinct<T, T>(
+            rand, elemGen, size, +[](const T& value) { return value; }, "set elements");
+        for (const auto& element : elements)
+            shrinkableSet->insert(element);
         return shrinkSet(shrinkableSet, minSize);
     }
 

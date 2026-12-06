@@ -221,6 +221,19 @@ TEST(ShrinkTreeContracts, list_membership_shrinks_respect_minimum_size_and_remai
     }
 }
 
+TEST(ShrinkTreeContracts, map_key_shrinks_preserve_minimum_size_after_collisions)
+{
+    auto pairs = make_shrinkable<vector<ShrinkableBase>>();
+    auto& values = pairs.getMutableRef();
+    values.push_back(ShrinkableBase(shrinkPair(Shrinkable<int>(1), Shrinkable<int>(10))));
+    values.push_back(ShrinkableBase(shrinkPair(shrinkIntegral<int>(2), Shrinkable<int>(20))));
+
+    const auto root = shrinkMap<int, int>(pairs, 2);
+    EXPECT_TRUE(shrinkTreeRespectsSizeBounds(root, 2, [](const map<int, int>& value) {
+        return value.size();
+    }));
+}
+
 TEST(ShrinkTreeContracts, strings_and_stringlikes_preserve_minimum_size_across_the_full_tree)
 {
     const auto contract = [](size_t minSize, size_t excess) {
