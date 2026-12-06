@@ -15,21 +15,23 @@ Shrinkable<StringLike> shrinkStringLike(const StringLike& str, size_t minSize, s
                     return StringLike(str.substr(0, bytePositions[_size + minSize]));
             });
 
-    return shrinkRear.concat([minSize = minSize + 1, bytePositions](const Shrinkable<StringLike>& shr) {
+    return shrinkRear.concat([minSize, bytePositions](const Shrinkable<StringLike>& shr) {
         const auto& str = shr.getRef();
         size_t maxSizeCopy = str.charsize();
         if (maxSizeCopy <= minSize)
             return Shrinkable<StringLike>::StreamType::empty();
-        auto newShrinkable =
-            shrinkIntegral<uint64_t>(maxSizeCopy - minSize)
-                .map<StringLike>([str, minSize, maxSizeCopy, bytePositions](const uint64_t& value) {
-                    if (bytePositions.empty())
-                        return StringLike();
-                    else
-                        return StringLike(str.substr(bytePositions[minSize + value],
-                                                      bytePositions[maxSizeCopy] - bytePositions[minSize + value]));
+
+        // Explore smaller complete-character removals while preserving minSize.
+        // The rear-shrink path already covers minimum-length candidates.
+        const size_t maxDrop = maxSizeCopy - minSize;
+        auto frontRemoval =
+            shrinkIntegral<uint64_t>(maxDrop - 1)
+                .map<StringLike>([str, maxSizeCopy, bytePositions](const uint64_t& offset) {
+                    const size_t drop = 1 + offset;
+                    return StringLike(str.substr(bytePositions[drop],
+                                                  bytePositions[maxSizeCopy] - bytePositions[drop]));
                 });
-        return newShrinkable.getShrinks();
+        return frontRemoval.getShrinks();
     });
 }
 

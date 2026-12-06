@@ -13,16 +13,21 @@ Shrinkable<string> shrinkString(const string& str, size_t minSize) {
         });
 
     // shrink front
-    return shrinkRear.concat([minSize = minSize + 1](const Shrinkable<string>& shr) {
+    return shrinkRear.concat([minSize](const Shrinkable<string>& shr) {
         const auto& str = shr.getRef();
         size_t maxSizeCopy = str.size();
         if (str.size() <= minSize)
             return Shrinkable<string>::StreamType::empty();
-        auto newShrinkable = shrinkIntegral<uint64_t>(maxSizeCopy - minSize)
-                                 .map<string>([str, minSize, maxSizeCopy](const uint64_t& value) {
-                                     return str.substr(minSize + value, maxSizeCopy - (minSize + value));
-                                 });
-        return newShrinkable.getShrinks();
+
+        // Explore smaller valid front removals. The rear-shrink path already
+        // covers minimum-length candidates, so use only this shrinkable's children.
+        const size_t maxDrop = maxSizeCopy - minSize;
+        auto frontRemoval = shrinkIntegral<uint64_t>(maxDrop - 1)
+                                .map<string>([str, maxSizeCopy](const uint64_t& offset) {
+                                    const size_t drop = 1 + offset;
+                                    return str.substr(drop, maxSizeCopy - drop);
+                                });
+        return frontRemoval.getShrinks();
     });
 }
 

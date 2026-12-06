@@ -83,6 +83,77 @@ Shrinkable<vector<int>> makeIntegerVectorShrinkable(const vector<int>& values, s
     return shrinkListLike<vector, int>(base, minSize, false, true);
 }
 
+template <typename StringLike>
+struct StringLikeShrinkInput
+{
+    StringLike value;
+    vector<int> bytePositions;
+};
+
+template <typename StringLike>
+StringLikeShrinkInput<StringLike> makeAsciiStringLikeInput(size_t charsize)
+{
+    StringLikeShrinkInput<StringLike> input;
+    input.bytePositions.reserve(charsize + 1);
+
+    if constexpr (is_same_v<StringLike, UTF16BEString> || is_same_v<StringLike, UTF16LEString>) {
+        vector<uint8_t> bytes;
+        bytes.reserve(charsize * 2);
+        for (size_t index = 0; index < charsize; ++index) {
+            input.bytePositions.push_back(static_cast<int>(bytes.size()));
+            if constexpr (is_same_v<StringLike, UTF16BEString>) {
+                util::encodeUTF16BE('x', bytes);
+            } else {
+                util::encodeUTF16LE('x', bytes);
+            }
+        }
+        input.bytePositions.push_back(static_cast<int>(bytes.size()));
+        input.value = StringLike(bytes.size(), ' ');
+        for (size_t index = 0; index < bytes.size(); ++index) {
+            input.value[index] = static_cast<char>(bytes[index]);
+        }
+    } else {
+        input.value = StringLike(charsize, 'x');
+        for (size_t index = 0; index <= charsize; ++index) {
+            input.bytePositions.push_back(static_cast<int>(index));
+        }
+    }
+
+    return input;
+}
+
+template <typename T, typename SizeOf>
+bool shrinkTreeRespectsSizeBounds(const Shrinkable<T>& root, size_t minSize, SizeOf sizeOf)
+{
+    const auto values = collectPreorderValues(root);
+    const size_t rootSize = sizeOf(root.getRef());
+    return all_of(values.begin(), values.end(), [minSize, rootSize, sizeOf](const T& value) {
+        const size_t size = sizeOf(value);
+        return minSize <= size && size <= rootSize;
+    });
+}
+
+bool stringFamiliesRespectMinimumSize(size_t minSize, size_t excess)
+{
+    const size_t charsize = minSize + excess;
+    const auto plain = shrinkString(string(charsize, 'x'), minSize);
+    const auto size = [](const auto& value) { return value.size(); };
+
+    const auto respectsStringLikeMinimum = [minSize, charsize]<typename StringLike>() {
+        const auto input = makeAsciiStringLikeInput<StringLike>(charsize);
+        const auto root = shrinkStringLike<StringLike>(input.value, minSize, charsize, input.bytePositions);
+        return shrinkTreeRespectsSizeBounds(root, minSize, [](const StringLike& value) {
+            return value.charsize();
+        });
+    };
+
+    return shrinkTreeRespectsSizeBounds(plain, minSize, size) &&
+           respectsStringLikeMinimum.template operator()<UTF8String>() &&
+           respectsStringLikeMinimum.template operator()<CESU8String>() &&
+           respectsStringLikeMinimum.template operator()<UTF16BEString>() &&
+           respectsStringLikeMinimum.template operator()<UTF16LEString>();
+}
+
 }  // namespace
 
 TEST(ShrinkTreeContracts, integral_shrinks_preserve_root_and_move_toward_zero)
@@ -148,6 +219,20 @@ TEST(ShrinkTreeContracts, list_membership_shrinks_respect_minimum_size_and_remai
         EXPECT_GE(value.size(), minSize);
         EXPECT_LE(value.size(), root.size());
     }
+}
+
+TEST(ShrinkTreeContracts, strings_and_stringlikes_preserve_minimum_size_across_the_full_tree)
+{
+    const auto contract = [](size_t minSize, size_t excess) {
+        PROP_ASSERT(stringFamiliesRespectMinimumSize(minSize, excess));
+        return true;
+    };
+
+    EXPECT_TRUE(property(contract)
+                    .matrix({size_t{0}, size_t{1}, size_t{2}, size_t{3}, size_t{8}},
+                            {size_t{0}, size_t{1}, size_t{2}, size_t{5}})
+                    .setNumRuns(kContractRuns)
+                    .forAll(gen::interval<size_t>(0, 16), gen::interval<size_t>(0, 16)));
 }
 
 TEST(ShrinkTreeContracts, concat_and_andthen_place_fallback_candidates_at_distinct_depths)
