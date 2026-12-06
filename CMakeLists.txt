@@ -145,6 +145,7 @@ SET(proptest_testsources
     proptest/test/core/test_printing.cpp
     proptest/test/core/test_random.cpp
     proptest/test/generator/test_arbitrary.cpp
+    proptest/test/generator/test_unique_container_contracts.cpp
     proptest/test/generator/test_generator_object.cpp
     proptest/test/combinator/test_container_variants.cpp
     proptest/test/combinator/test_combinator_legacy.cpp
