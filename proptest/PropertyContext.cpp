@@ -47,7 +47,8 @@ void PropertyContext::tag(const char* file, int lineno, string key, string value
 
 void PropertyContext::succeed(const char*, int, const char*, const stringstream&)
 {
-    // DO NOTHING
+    defaultStr.str("");
+    defaultStr.clear();
     lastStreamExists = false;
 }
 

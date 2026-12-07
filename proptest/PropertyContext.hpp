@@ -85,6 +85,7 @@ private:
     vector<StatAssertion> statAssertions;
     set<string> statAssertKeys;  // for deduplication
     bool lastStreamExists;
+    stringstream defaultStr;
 
     PropertyContext* oldContext;
 };

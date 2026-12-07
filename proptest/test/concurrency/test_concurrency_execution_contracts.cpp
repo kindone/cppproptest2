@@ -225,7 +225,7 @@ TEST(ConcurrencyExecutionContracts, thread_exit_callback_runs_after_action_excep
     EXPECT_GE(exits.load(), kTwoRearWorkers);
 }
 
-TEST(ConcurrencyExecutionContracts, property_context_stream_is_thread_local)
+TEST(ConcurrencyExecutionContracts, property_context_stream_is_context_local)
 {
     atomic<int> phase{0};
     string firstResult;
@@ -252,4 +252,15 @@ TEST(ConcurrencyExecutionContracts, property_context_stream_is_thread_local)
     second.join();
     EXPECT_EQ(firstResult, "first");
     EXPECT_EQ(secondResult, "second");
+}
+
+TEST(ConcurrencyExecutionContracts, successful_expectation_resets_context_fallback_stream)
+{
+    PropertyContext context;
+    context.getLastStream() << "discarded detail";
+    stringstream empty;
+
+    context.succeed(__FILE__, __LINE__, "true", empty);
+
+    EXPECT_TRUE(context.getLastStream().str().empty());
 }
