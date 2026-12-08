@@ -18,6 +18,7 @@
 #include "proptest/util/assert.hpp"
 #include "proptest/std/chrono.hpp"
 #include "proptest/std/optional.hpp"
+#include "proptest/std/limits.hpp"
 #include "proptest/shrinker/listlike.hpp"
 #include "proptest/std/concepts.hpp"
 #include <atomic>
@@ -176,9 +177,23 @@ public:
         return *this;
     }
 
-    StatefulProperty& setNumRuns(uint32_t runs)
+    StatefulProperty& setNumRuns(int64_t runs)
     {
-        numRuns = runs;
+        if (runs < 0 || static_cast<uint64_t>(runs) > numeric_limits<uint32_t>::max()) {
+            throw invalid_argument(__FILE__, __LINE__, "numRuns must be between 0 and UINT32_MAX");
+        }
+        if (runs == 0) {
+            return setRunUntilTimeout();
+        }
+        numRuns = static_cast<uint32_t>(runs);
+        runUntilTimeout = false;
+        return *this;
+    }
+
+    /// Equivalent to setNumRuns(0). A positive max duration is required before go().
+    StatefulProperty& setRunUntilTimeout()
+    {
+        runUntilTimeout = true;
         return *this;
     }
 
@@ -329,6 +344,7 @@ public:
 private:
     optional<uint64_t> seed = nullopt;
     optional<uint32_t> numRuns = nullopt;
+    bool runUntilTimeout = false;
     optional<uint32_t> maxDurationMs = nullopt;
     optional<uint32_t> shrinkMaxRetries = nullopt;
     optional<uint32_t> shrinkTimeoutMs = nullopt;
@@ -488,6 +504,10 @@ bool StatefulProperty<ObjectType, ModelType>::go()
     const uint32_t effectiveNumRuns = numRuns.value_or(defaultNumRuns);
     const uint32_t effectiveMaxDurationMs = maxDurationMs.value_or(0);
 
+    if (runUntilTimeout && effectiveMaxDurationMs == 0) {
+        throw runtime_error(__FILE__, __LINE__, "setNumRuns(0) / setRunUntilTimeout requires a positive max duration");
+    }
+
     Random rand(effectiveSeed);
     Random savedRand(effectiveSeed);
     *outputStream << "random seed: " << effectiveSeed << endl;
@@ -497,7 +517,7 @@ bool StatefulProperty<ObjectType, ModelType>::go()
 
     uint32_t i = 0;
     try {
-        for (; i < effectiveNumRuns; i++) {
+        for (; runUntilTimeout || i < effectiveNumRuns; i++) {
             if (effectiveMaxDurationMs != 0) {
                 auto currentTime = steady_clock::now();
                 auto elapsed = duration_cast<util::milliseconds>(currentTime - startedTime).count();
@@ -546,7 +566,7 @@ bool StatefulProperty<ObjectType, ModelType>::go()
         return false;
     }
 
-    *outputStream << "OK, passed " << effectiveNumRuns << " tests" << endl;
+    *outputStream << "OK, passed " << i << " tests" << endl;
     return true;
 }
 

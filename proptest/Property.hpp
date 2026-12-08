@@ -6,6 +6,7 @@
 #include "proptest/util/printing.hpp"
 #include "proptest/PropertyContext.hpp"
 #include "proptest/PropertyBase.hpp"
+#include "proptest/std/limits.hpp"
 #include "proptest/util/assert.hpp"
 #include "proptest/util/tuple.hpp"
 #include "proptest/util/matrix.hpp"
@@ -40,7 +41,7 @@ namespace proptest {
  */
 struct ForAllConfig {
     optional<uint64_t> seed = nullopt;
-    optional<uint32_t> numRuns = nullopt;
+    optional<int64_t> numRuns = nullopt;
     optional<uint32_t> maxDurationMs = nullopt;
     optional<Function<void()>> onStartup = nullopt;
     optional<Function<void()>> onCleanup = nullopt;
@@ -144,9 +145,27 @@ public:
      * @param runs Number of runs
      * @return Property& `Property` object itself for chaining
      */
-    Property& setNumRuns(uint32_t runs)
+    Property& setNumRuns(int64_t runs)
     {
-        numRuns = runs;
+        if (runs < 0 || static_cast<uint64_t>(runs) > numeric_limits<uint32_t>::max()) {
+            throw invalid_argument(__FILE__, __LINE__, "numRuns must be between 0 and UINT32_MAX");
+        }
+        if (runs == 0) {
+            return setRunUntilTimeout();
+        }
+        numRuns = static_cast<uint32_t>(runs);
+        runUntilTimeout = false;
+        return *this;
+    }
+
+    /**
+     * @brief Runs generated cases until the configured duration expires.
+     * @details Equivalent to setNumRuns(0). Requires a positive max duration.
+     * Calling setNumRuns() with a positive value restores a finite run limit.
+     */
+    Property& setRunUntilTimeout()
+    {
+        runUntilTimeout = true;
         return *this;
     }
 

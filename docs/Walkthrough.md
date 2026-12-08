@@ -269,14 +269,15 @@ TEST(StringUtils, ReverseWithSetConfig)
 with a `Property` object obtained from `property()` higher order function, you can perform various test combinations with custom configurations, using the same property function.
 
 - Can test with random examples: `.forAll()`
-    - Can set number of runs: `.setNumRuns(500)` - stops after this many runs
+    - Can set number of runs: `.setNumRuns(500)` - stops after this many runs; use `0` for duration-bounded exploration
     - Can set maximum duration: `.setMaxDurationMs(5000)` - stops after this many milliseconds (whichever limit is reached first)
+    - Can use `.setRunUntilTimeout()` with a positive duration to keep exploring until the time budget expires
     - Can set random seed: `.setSeed(12345)` for reproducibility
     - Can batch configure: `.setConfig({.seed = 123, .numRuns = 500})` - configure multiple options at once (C++20)
 - Can test specific examples: `.example("hello")`
 - Can test all possible combinations: `.matrix({"a", "ab", "abc"})`
 
-**Note:** When both `setNumRuns()` and `setMaxDurationMs()` are set, the test stops when either limit is reached - whichever comes first.
+**Note:** When both a positive `setNumRuns()` and `setMaxDurationMs()` are set, the test stops when either limit is reached - whichever comes first. `setNumRuns(0)` (or `setRunUntilTimeout()`) removes the run-count limit and requires a positive duration.
 
 ### Alternative: Configure `forAll()` directly (C++20)
 

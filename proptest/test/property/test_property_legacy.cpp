@@ -961,7 +961,7 @@ TEST(Property, PropertyTimed)
         PROP_STAT(value > 0);
     });
     auto startTime = steady_clock::now();
-    prop.setMaxDurationMs(kDurationGuardTimeoutMs).setNumRuns(kExtremeDurationGuardRuns).forAll();
+    prop.setMaxDurationMs(kDurationGuardTimeoutMs).setNumRuns(0).forAll();
     auto endTime = steady_clock::now();
 
     EXPECT_GE(duration_cast<util::milliseconds>(endTime - startTime).count(), kDurationGuardTimeoutMs);

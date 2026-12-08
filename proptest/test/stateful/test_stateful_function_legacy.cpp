@@ -101,7 +101,8 @@ TEST(stateful_function, basic_model)
     prop.setOnCleanup([&cleanupCount]() { ++cleanupCount; });
     prop.setPostCheck([&postCheckCount](T&, Model&) { ++postCheckCount; });
     auto startTime = steady_clock::now();
-    prop.setSeed(kStatefulReplaySeed).setNumRuns(kDurationGuardRuns).setMaxDurationMs(maxDurationMs).go();
+    EXPECT_THROW(prop.setNumRuns(-1), invalid_argument);
+    prop.setSeed(kStatefulReplaySeed).setMaxDurationMs(maxDurationMs).setNumRuns(0).go();
     auto endTime = steady_clock::now();
 
     EXPECT_GE(duration_cast<util::milliseconds>(endTime - startTime).count(), maxDurationMs);

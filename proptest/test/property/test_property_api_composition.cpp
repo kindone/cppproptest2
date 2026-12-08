@@ -7,10 +7,14 @@
  * - A generated failure prevents later deterministic examples from executing.
  * - When setConfig() and fluent setters both specify numRuns, the later call is
  *   the one used by the following forAll().
+ * - setNumRuns(0) removes the run-count limit only while a positive duration
+ *   limit is configured; negative run counts are rejected, and a later positive
+ *   setNumRuns() restores finite mode.
  *
  * Scope:
  * This file covers the chain boundary between deterministic examples, finite
- * matrices, generated runs, and run-count configuration. It does not cover
+ * matrices, generated runs, run-count configuration, and duration-bounded
+ * exploration. It does not cover
  * failure message formatting, assertion macro text, shrink retry, lifecycle
  * callbacks, or broad generator behavior.
  *
@@ -67,6 +71,25 @@ TEST(PropertyApiComposition, latest_run_count_configuration_wins)
 
     ASSERT_TRUE(fluentThenBatch.setNumRuns(kTinyRuns).setConfig({.numRuns = kSmokeRuns}).forAll(gen::just(1)));
     EXPECT_EQ(fluentThenBatchRuns, kSmokeRuns);
+}
+
+TEST(PropertyApiComposition, zero_runs_requires_a_duration_and_positive_runs_restore_finite_execution)
+{
+    auto missingDuration = property([](int) { return true; });
+    EXPECT_THROW(missingDuration.setNumRuns(0).forAll(gen::just(1)), runtime_error);
+    EXPECT_THROW(missingDuration.setNumRuns(-1), invalid_argument);
+
+    int generatedRuns = 0;
+    auto finiteOverride = property([&generatedRuns](int) {
+        generatedRuns++;
+        return true;
+    });
+
+    ASSERT_TRUE(finiteOverride.setNumRuns(kTinyRuns)
+                    .setRunUntilTimeout()
+                    .setNumRuns(kTinyRuns)
+                    .forAll(gen::just(1)));
+    EXPECT_EQ(generatedRuns, kTinyRuns);
 }
 
 TEST(PropertyApiComposition, deterministic_failure_short_circuits_later_chain_steps)

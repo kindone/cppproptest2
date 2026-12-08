@@ -268,6 +268,7 @@ protected:
     // Config: optional = use default at runtime; avoids sentinel-value bugs (e.g. UINT64_MAX as valid seed)
     optional<uint64_t> seed = nullopt;
     optional<uint32_t> numRuns = nullopt;
+    bool runUntilTimeout = false;
     optional<uint32_t> maxDurationMs = nullopt;
     optional<uint32_t> shrinkMaxRetries = nullopt;   // max retries; total trials = 1 + n. 0 = deterministic
     optional<uint32_t> shrinkTimeoutMs = nullopt;    // default 0 = no limit

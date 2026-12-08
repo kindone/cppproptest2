@@ -138,7 +138,8 @@ All configuration methods return a reference to `Property`, allowing method chai
 | Method | Description | Parameters |
 |--------|-------------|------------|
 | [`.setSeed(seed)`](#propertysetseedseed) | Set random seed for reproducibility | `uint64_t seed` |
-| [`.setNumRuns(runs)`](#propertysetnumrunsruns) | Set number of test runs | `uint32_t runs` (default: 1000) |
+| [`.setNumRuns(runs)`](#propertysetnumrunsruns) | Set run count, or duration-bounded exploration for zero | `int64_t runs` (default: 1000) |
+| [`.setRunUntilTimeout()`](#propertysetrununtiltimeout) | Run without a count cap until the duration expires | Requires positive `maxDurationMs` |
 | [`.setMaxDurationMs(duration)`](#propertysetmaxdurationmsduration) | Set maximum test duration in milliseconds | `uint32_t durationMs` |
 | [`.setOnStartup(callback)`](#propertysetonstartupcallback) | Set callback called before each test run | `Function<void()> callback` |
 | [`.setOnCleanup(callback)`](#propertysetoncleanupcallback) | Set callback called after each test run | `Function<void()> callback` |
@@ -426,7 +427,9 @@ Sets the number of test runs to execute.
 
 **Parameters:**
 
-- `runs`: `uint32_t` - Number of runs (default: 1000)
+- `runs`: `int64_t` - Number of runs (default: 1000). `0` runs until the
+  configured duration expires; negative values and values larger than
+  `UINT32_MAX` throw `invalid_argument`.
 
 **Returns:** `Property&`
 
@@ -437,9 +440,24 @@ prop.setNumRuns(500).forAll();
 
 **Note:** You can set a global default using `PropertyBase::setDefaultNumRuns(num)`.
 
+### `Property::setRunUntilTimeout()`
+
+Removes the generated-run count limit and continues until the configured
+duration expires. This is a readable alias for `setNumRuns(0)`, useful for
+time-budgeted exploration and timeout tests that must not depend on machine
+throughput.
+
+`setMaxDurationMs()` must be set to a positive value before `forAll()`;
+otherwise execution throws `runtime_error`. A later positive `setNumRuns()`
+call restores the usual finite run-count limit.
+
+```cpp
+prop.setMaxDurationMs(5000).setRunUntilTimeout().forAll();
+```
+
 ### `Property::setMaxDurationMs(duration)`
 
-Sets the maximum duration for test execution in milliseconds. Test stops when either the number of runs or duration limit is reached (whichever comes first).
+Sets the maximum duration for test execution in milliseconds. Test stops when either the number of runs or duration limit is reached (whichever comes first), unless `setRunUntilTimeout()` removes the run-count limit.
 
 **Parameters:**
 
@@ -494,7 +512,7 @@ Configures multiple options at once using designated initializers.
 
 - `config`: `ForAllConfig` - Configuration struct with optional fields:
   - `.seed`: `uint64_t`
-  - `.numRuns`: `uint32_t`
+  - `.numRuns`: `int64_t` (`0` requires positive `.maxDurationMs`)
   - `.maxDurationMs`: `uint32_t`
   - `.onStartup`: `Function<void()>`
   - `.onCleanup`: `Function<void()>`

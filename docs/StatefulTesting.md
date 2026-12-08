@@ -378,6 +378,7 @@ You can alter some of test characteristics of stateful test runs.
 * Random seed
 * Number of runs
 * Maximum time duration of test runs
+* Duration-bounded unbounded exploration (`setNumRuns(0)` or `setRunUntilTimeout()` with a positive `setMaxDurationMs()`)
 * Maximum concurrency (`setMaxConcurrency(n)`; `0` is sequential, values greater than `1` enable rear worker threads)
 * Shrink retry config (for flaky tests; see [Shrinking](Shrinking.md#shrinking-with-flaky-tests-retry))
 
@@ -392,6 +393,8 @@ prop.setNumRuns(10000);
 // maximum time duration for go() is 60 seconds
 prop.setMaxDurationMs(60*1000);
 prop.go();
+// run as many sequences as possible for one minute, without a count cap
+prop.setMaxDurationMs(60*1000).setNumRuns(0).go();
 // or you can simply chain the property:
 prop.setSeed(0).setNumRuns(1000).setMaxDurationMs(10000).go();
 ```

@@ -118,6 +118,10 @@ bool PropertyBase::runForAll(const GenVec& curGenVec)
     const uint32_t effectiveNumRuns = numRuns.value_or(defaultNumRuns);
     const uint32_t effectiveMaxDurationMs = maxDurationMs.value_or(defaultMaxDurationMs);
 
+    if (runUntilTimeout && effectiveMaxDurationMs == 0) {
+        throw runtime_error(__FILE__, __LINE__, "setNumRuns(0) / setRunUntilTimeout requires a positive max duration");
+    }
+
     Random rand(effectiveSeed);
     Random savedRand(effectiveSeed);
     *outputStream << "random seed: " << effectiveSeed << endl;
@@ -126,7 +130,7 @@ bool PropertyBase::runForAll(const GenVec& curGenVec)
 
     size_t i = 0;
     try {
-        for (; i < effectiveNumRuns; i++) {
+        for (; runUntilTimeout || i < effectiveNumRuns; i++) {
             if (effectiveMaxDurationMs != 0) {
                 auto currentTime = steady_clock::now();
                 if (duration_cast<util::milliseconds>(currentTime - startedTime).count() > effectiveMaxDurationMs)
@@ -196,7 +200,7 @@ bool PropertyBase::runForAll(const GenVec& curGenVec)
         return false;
     }
 
-    *outputStream << "OK, passed " << effectiveNumRuns << " tests" << endl;
+    *outputStream << "OK, passed " << i << " tests" << endl;
     if (!ctx.checkStatAssertions(i)) {
         stringstream failures = ctx.flushFailures();
         *errorStream << "Stat assertion failed: " << failures.str() << endl;
