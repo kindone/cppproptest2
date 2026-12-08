@@ -957,14 +957,16 @@ TEST(Property, DISABLED_TestExpectDeath)
 
 TEST(Property, PropertyTimed)
 {
-    auto prop = property([](int value) {
+    int numExec = 0;
+    auto prop = property([&numExec](int value) {
         PROP_STAT(value > 0);
+        numExec++;
     });
     auto startTime = steady_clock::now();
     prop.setMaxDurationMs(kDurationGuardTimeoutMs).setNumRuns(0).forAll();
     auto endTime = steady_clock::now();
 
-    EXPECT_GE(duration_cast<util::milliseconds>(endTime - startTime).count(), kDurationGuardTimeoutMs);
+    EXPECT_GE(duration_cast<util::milliseconds>(endTime - startTime).count(), kDurationGuardTimeoutMs) << "numExec: " << numExec;
 }
 
 TEST(Property, forAllConfigSeed)
